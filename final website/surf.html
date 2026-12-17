@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Surf Game - Henry's Hobbies</title>
+<link rel="stylesheet" href="style.css" />
+<script src="https://cdn.jsdelivr.net/npm/p5@1.11.2/lib/p5.min.js"></script>
+</head>
+<body>
+<header class="site-header">
+<div class="header-inner">
+<a class="brand title" href="index.html">Henry's Hobbies <span class="brand bridge">Surf Game</span></a>
+<nav aria-label="Main Navigation">
+<ul class="nav-links">
+<li><a href="index.html">1. Hobbies (home)</a></li>
+<li><a href="spots.html">2. Marin Surf Spots</a></li>
+<li><a class="active" href="surf.html">3. Surf Game</a></li>
+</ul>
+</nav>
+</div>
+</header>
+
+<main class="page container">
+<section class="page-intro">
+<h1>Surf Game!</h1>
+<p>Steer with <strong>Up / Down</strong> or <strong>W / S</strong>. Hold <strong>Space</strong> to carve and chain coins for a combo bonus.</p>
+</section>
+
+<div class="hobbies-stack">
+<div id="game-container" class="surf-canvas-wrap"></div>
+<article class="text-box">
+<h2>Explore More of the Site</h2>
+<p>Jump back to your hobbies overview or check out Marin surf spots before paddling back out.</p>
+<div class="text-low-row">
+<a class="action-link" href="index.html">&larr; Back to Hobbies</a>
+<a class="action-link" href="spots.html">&larr; Back to Marin Surf Spots</a>
+</div>
+</article>
+</div>
+</main>
+
+<footer class="site-footer">
+<p>Henry Steers &bull; Computer Programming Final Website! &bull; <a class="action-link" href="index.html">Back to Hobbies &rarr;</a></p>
+</footer>
+
+<script>
+let gameState = "start", score = 0, bestScore = 0, coins = 0, combo = 1, frameTick = 0;
+let surfer = { x: 140, y: 240, size: 26, speedY: 5.5, carving: false };
+let hazards = [], coinList = [];
+
+function setup() {
+const box = document.getElementById("game-container");
+const c = createCanvas(box ? Math.min(box.clientWidth - 28, 780) : 720, 420);
+if (box) c.parent("game-container");
+resetGame();
+}
+
+function resetGame() {
+score = 0; coins = 0; combo = 1; frameTick = 0;
+surfer.y = height * 0.55; surfer.carving = false;
+hazards = []; coinList = [];
+}
+
+function draw() {
+background(14, 116, 144);
+noStroke();
+fill(186, 230, 253); rect(0, 0, width, 95);
+fill(253, 224, 71); rect(0, 95, width, 24);
+
+switch (gameState) {
+case "start":
+drawSurfer();
+drawBanner("Marin Surf Rush", "Up/Down or W/S to steer • Space to carve • Chain coins for combo", "Press SPACE or Click to Start");
+break;
+case "playing":
+updateGame();
+drawItems();
+drawSurfer();
+drawScoreboard();
+break;
+case "gameover":
+drawItems();
+drawSurfer();
+drawBanner("Wipeout!", `Score: ${Math.floor(score)} | Coins: ${coins} | Best: ${bestScore}`, "Press SPACE or Click to Play Again");
+break;
+}
+}
+
+function updateGame() {
+frameTick++;
+const speed = 5 + Math.min(6, score * 0.015);
+surfer.carving = keyIsDown(32);
+
+switch (true) {
+case keyIsDown(UP_ARROW) || keyIsDown(87): surfer.y -= surfer.speedY; break;
+case keyIsDown(DOWN_ARROW) || keyIsDown(83): surfer.y += surfer.speedY; break;
+}
+surfer.y = constrain(surfer.y, 135, height - 25);
+
+if (frameTick % 40 === 0) {
+const yPos = random(145, height - 35);
+hazards.push({ x: width + 20, y: yPos, r: 18, kind: random() < 0.5 ? "kelp" : "rock" });
+if (random() < 0.45) {
+const cY = constrain(yPos > 240 ? yPos - 45 : yPos + 45, 140, height - 30);
+coinList.push({ x: width + 20, y: cY, r: 11 });
+}
+}
+
+for (let i = hazards.length - 1; i >= 0; i--) {
+hazards[i].x -= speed;
+if (dist(surfer.x, surfer.y, hazards[i].x, hazards[i].y) < surfer.size * 0.5 + hazards[i].r * 0.8) {
+gameState = "gameover";
+bestScore = Math.max(bestScore, Math.floor(score));
+} else if (hazards[i].x < -30) {
+hazards.splice(i, 1);
+}
+}
+
+for (let i = coinList.length - 1; i >= 0; i--) {
+coinList[i].x -= speed;
+if (dist(surfer.x, surfer.y, coinList[i].x, coinList[i].y) < surfer.size * 0.6 + coinList[i].r) {
+score += 50 * combo;
+coins++;
+combo = Math.min(4, combo + 0.5);
+coinList.splice(i, 1);
+} else if (coinList[i].x < -30) {
+combo = 1;
+coinList.splice(i, 1);
+}
+}
+
+score += (surfer.carving ? 0.5 : 0.25) * combo;
+bestScore = Math.max(bestScore, Math.floor(score));
+}
+
+function drawItems() {
+for (let h of hazards) {
+switch (h.kind) {
+case "kelp": fill(21, 128, 61); break;
+default: fill(71, 85, 105); break;
+}
+circle(h.x, h.y, h.r * 2);
+}
+fill(250, 204, 21);
+for (let c of coinList) circle(c.x, c.y, c.r * 2);
+}
+
+function drawSurfer() {
+push();
+translate(surfer.x, surfer.y);
+if (surfer.carving && gameState === "playing") { fill(240, 249, 255); ellipse(-22, 6, 20, 10); }
+fill(250, 204, 21); ellipse(0, 5, 44, 10);
+fill(30, 41, 59); rect(-4, -10, 8, 12);
+fill(254, 215, 170); circle(0, -15, 10);
+pop();
+}
+
+function drawScoreboard() {
+fill(15, 23, 42, 190);
+rect(12, 12, 300, 48, 6);
+fill(255); textSize(14); textAlign(LEFT, TOP);
+text(`Score: ${Math.floor(score)} | Coins: ${coins} | Best: ${bestScore}`, 22, 20);
+text(`${surfer.carving ? "Carving" : "Riding"} • Combo: ${combo.toFixed(1)}x`, 22, 38);
+}
+
+function drawBanner(title, line1, line2) {
+fill(15, 23, 42, 200);
+rect(width * 0.12, height * 0.25, width * 0.76, height * 0.5, 10);
+fill(255); textAlign(CENTER, CENTER); textSize(26);
+text(title, width / 2, height * 0.37);
+textSize(14); text(line1, width / 2, height * 0.5);
+fill(125, 211, 252); text(line2, width / 2, height * 0.63);
+}
+
+function startIfReady() {
+switch (gameState) {
+case "start":
+case "gameover":
+resetGame();
+gameState = "playing";
+break;
+}
+}
+
+function keyPressed() { if (key === " ") { startIfReady(); return false; } }
+function mousePressed() { if (mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height) startIfReady(); }
+window.addEventListener("keydown", (e) => { if (e.code === "Space") e.preventDefault(); }, { passive: false });
+</script>
+</body>
+</html>
